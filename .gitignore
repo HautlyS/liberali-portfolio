@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+
+# Build
+dist/
+dist-ssr/
+*.local
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor/IDE
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Operating system
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Cache
+.cache/
+*.tsbuildinfo
+.vite/
+.turbo/
+
+# Tests
+coverage/
+
+# Kiro (local development)
+.kiro/
+
+# pnpm
+.pnpm-store/
+
+# Temporary files
+*.tmp
+*.temp
