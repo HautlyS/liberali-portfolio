@@ -1,105 +1,191 @@
 #!/usr/bin/env node
 
-/**
- * PDF Export Script
- * Captures the portfolio pages and exports them as a PDF
- * 
- * Usage: pnpm run save-pdf
- */
-
 import puppeteer from 'puppeteer'
 import { fileURLToPath } from 'url'
 import { dirname, join } from 'path'
-import { existsSync, mkdirSync } from 'fs'
+import { existsSync, mkdirSync, writeFileSync } from 'fs'
+import { PDFDocument } from 'pdf-lib'
+import { spawn, execSync } from 'child_process'
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = dirname(__filename)
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const rootDir = join(__dirname, '..')
 
-// Configuration
 const CONFIG = {
   width: 1920,
   height: 1080,
-  baseUrl: 'http://localhost:5173',
-  outputDir: join(__dirname, '..', 'exports'),
-  captureDelay: 2000, // Wait for shaders to render
+  outputDir: join(rootDir, 'exports'),
 }
 
-/**
- * Generate filename with timestamp
- */
-function generateFilename() {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  const hours = String(now.getHours()).padStart(2, '0')
-  const minutes = String(now.getMinutes()).padStart(2, '0')
-  const seconds = String(now.getSeconds()).padStart(2, '0')
-  
-  return `portfolio-${year}-${month}-${day}-${hours}${minutes}${seconds}.pdf`
+async function waitForServer(url, maxAttempts = 30) {
+  for (let i = 0; i < maxAttempts; i++) {
+    try {
+      const res = await fetch(url, { method: 'HEAD' })
+      if (res.ok) return true
+    } catch {}
+    await new Promise(r => setTimeout(r, 500))
+  }
+  return false
 }
 
-/**
- * Main export function
- */
 async function exportPDF() {
   console.log('🚀 Starting PDF export...')
   
-  // Ensure output directory exists
+  let serverUrl = null
+  let previewServer = null
+  
+  // Try existing servers first
+  for (const url of ['http://localhost:5173', 'http://localhost:4173']) {
+    if (await waitForServer(url, 3)) {
+      serverUrl = url
+      console.log(`📡 Using existing server at ${url}`)
+      break
+    }
+  }
+  
+  // Start preview server if none found
+  if (!serverUrl) {
+    console.log('📦 Building project...')
+    execSync('pnpm build', { cwd: rootDir, stdio: 'inherit' })
+    
+    console.log('🌐 Starting preview server...')
+    previewServer = spawn('pnpm', ['preview', '--port', '4173'], {
+      cwd: rootDir,
+      stdio: 'pipe',
+    })
+    
+    serverUrl = 'http://localhost:4173'
+    if (!await waitForServer(serverUrl, 30)) {
+      throw new Error('Preview server failed to start')
+    }
+    console.log('✓ Server ready')
+  }
+
   if (!existsSync(CONFIG.outputDir)) {
     mkdirSync(CONFIG.outputDir, { recursive: true })
   }
 
   const browser = await puppeteer.launch({
     headless: 'new',
-    args: [
-      '--enable-webgpu',
-      '--enable-unsafe-webgpu',
-      '--use-angle=default',
-      `--window-size=${CONFIG.width},${CONFIG.height}`,
-    ],
+    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu'],
   })
+
+  const screenshots = []
+  const delay = (ms) => new Promise(r => setTimeout(r, ms))
 
   try {
     const page = await browser.newPage()
-    
-    await page.setViewport({
-      width: CONFIG.width,
-      height: CONFIG.height,
-      deviceScaleFactor: 1,
+    await page.setViewport({ width: CONFIG.width, height: CONFIG.height })
+
+    const capture = async (name) => {
+      await delay(2000)
+      // Hide settings gear and back button before capture
+      await page.evaluate(() => {
+        document.querySelectorAll('.settings-container, .cyber-btn-small').forEach(el => {
+          el.style.display = 'none'
+        })
+      })
+      await delay(100)
+      const buffer = await page.screenshot({ type: 'png' })
+      // Restore visibility
+      await page.evaluate(() => {
+        document.querySelectorAll('.settings-container, .cyber-btn-small').forEach(el => {
+          el.style.display = ''
+        })
+      })
+      screenshots.push(buffer)
+      console.log(`📸 ${name}`)
+    }
+
+    // 1. Vortex
+    console.log('📄 Loading portfolio...')
+    await page.goto(serverUrl, { waitUntil: 'domcontentloaded', timeout: 30000 })
+    await delay(3000) // Wait for WebGPU/shaders
+    await capture('Vortex Intro')
+
+    // 2. Welcome - press key
+    await page.keyboard.press('Space')
+    await delay(3000)
+    await capture('Welcome')
+
+    // 3. Menu - click Acessar
+    const acessarClicked = await page.evaluate(() => {
+      const buttons = Array.from(document.querySelectorAll('button'))
+      for (const btn of buttons) {
+        if (btn.textContent?.includes('Acessar')) {
+          btn.click()
+          return true
+        }
+      }
+      return false
     })
+    console.log('  → Acessar clicked:', acessarClicked)
+    await delay(2500)
+    await capture('Menu')
 
-    console.log(`📄 Loading ${CONFIG.baseUrl}...`)
-    await page.goto(CONFIG.baseUrl, { waitUntil: 'networkidle0' })
+    // 4. Subpages
+    const pages = [
+      { emoji: '🎨', name: 'Gallery' },
+      { emoji: '📚', name: 'Studies' },
+      { emoji: '💡', name: 'Projects' },
+      { emoji: '📬', name: 'Contact' },
+    ]
+
+    for (const { emoji, name } of pages) {
+      // Click subpage button from menu
+      const clicked = await page.evaluate((e) => {
+        const buttons = Array.from(document.querySelectorAll('button'))
+        for (const btn of buttons) {
+          if (btn.textContent?.includes(e)) {
+            btn.click()
+            return { found: true, text: btn.textContent?.trim() }
+          }
+        }
+        return { found: false, buttons: buttons.map(b => b.textContent?.trim().slice(0, 30)) }
+      }, emoji)
+
+      console.log(`  → ${name}:`, clicked)
+
+      if (clicked.found) {
+        await delay(2000)
+        await capture(name)
+        
+        // Go back to menu - find the back button (cyber-btn-small at top-left)
+        const backResult = await page.evaluate(() => {
+          const backBtn = document.querySelector('.cyber-btn-small')
+          if (backBtn) {
+            backBtn.click()
+            return true
+          }
+          return false
+        })
+        console.log(`  ← Back:`, backResult)
+        await delay(1500)
+      }
+    }
+
+    // Create PDF
+    console.log('\n📑 Creating PDF...')
+    const pdfDoc = await PDFDocument.create()
     
-    // Wait for WebGPU to initialize and render
-    console.log('⏳ Waiting for shaders to render...')
-    await page.waitForTimeout(CONFIG.captureDelay)
+    for (const buffer of screenshots) {
+      const img = await pdfDoc.embedPng(buffer)
+      const pdfPage = pdfDoc.addPage([CONFIG.width, CONFIG.height])
+      pdfPage.drawImage(img, { x: 0, y: 0, width: CONFIG.width, height: CONFIG.height })
+    }
 
-    // Generate PDF
-    const filename = generateFilename()
-    const outputPath = join(CONFIG.outputDir, filename)
+    const pdfBytes = await pdfDoc.save()
+    const date = new Date().toISOString().slice(0, 10)
+    const outputPath = join(CONFIG.outputDir, `portfolio-${date}.pdf`)
+    writeFileSync(outputPath, pdfBytes)
 
-    console.log('📸 Capturing pages...')
-    await page.pdf({
-      path: outputPath,
-      width: CONFIG.width,
-      height: CONFIG.height,
-      printBackground: true,
-      preferCSSPageSize: true,
-    })
-
-    console.log(`✅ PDF saved to: ${outputPath}`)
-    return outputPath
-  } catch (error) {
-    console.error('❌ Export failed:', error.message)
-    throw error
+    console.log(`✅ PDF saved: ${outputPath}`)
+    console.log(`📄 Total pages: ${screenshots.length}`)
   } finally {
     await browser.close()
+    if (previewServer) previewServer.kill()
   }
 }
 
-// Run if called directly
 exportPDF()
   .then(() => process.exit(0))
-  .catch(() => process.exit(1))
+  .catch((e) => { console.error('❌', e.message); process.exit(1) })

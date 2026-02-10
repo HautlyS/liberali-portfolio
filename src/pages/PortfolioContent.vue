@@ -205,8 +205,11 @@ const menuButtons = [
   color: var(--neon-primary);
   cursor: pointer;
   overflow: visible;
-  transition: all 0.3s ease;
+  transition: color 0.3s ease, text-shadow 0.3s ease, filter 0.3s ease;
   animation: neonPulse 3s ease-in-out infinite;
+  will-change: transform, filter;
+  transform: translateZ(0);
+  contain: layout style;
 }
 
 .cyber-btn-small { padding: 12px 32px; font-size: 0.85rem; letter-spacing: 3px; }
@@ -231,10 +234,10 @@ const menuButtons = [
   inset: 2px;
   background: rgba(0, 255, 136, 0.05);
   clip-path: polygon(0 15px, 15px 0, calc(100% - 15px) 0, 100% 15px, 100% calc(100% - 15px), calc(100% - 15px) 100%, 15px 100%, 0 calc(100% - 15px));
-  transition: background 0.3s ease;
+  transition: background 0.3s ease, box-shadow 0.3s ease;
 }
 
-.cyber-btn .corner { position: absolute; width: 8px; height: 8px; border: 2px solid var(--neon-primary); transition: all 0.3s ease; }
+.cyber-btn .corner { position: absolute; width: 8px; height: 8px; border: 2px solid var(--neon-primary); transition: border-color 0.3s ease, box-shadow 0.3s ease; }
 .cyber-btn .corner-tl { top: -4px; left: -4px; border-right: none; border-bottom: none; }
 .cyber-btn .corner-tr { top: -4px; right: -4px; border-left: none; border-bottom: none; }
 .cyber-btn .corner-bl { bottom: -4px; left: -4px; border-right: none; border-top: none; }

@@ -141,6 +141,7 @@ void main() {
 let renderer: Renderer | null = null;
 let animateId = 0;
 let currentIntensity = 1.0;
+let resizeHandler: (() => void) | null = null;
 
 const initAurora = () => {
   const container = containerRef.value;
@@ -179,6 +180,7 @@ const initAurora = () => {
   };
 
   window.addEventListener('resize', resize);
+  resizeHandler = resize;
 
   const geometry = new Triangle(gl);
   if (geometry.attributes.uv) {
@@ -232,11 +234,6 @@ const initAurora = () => {
       currentIntensity += (targetIntensity - currentIntensity) * 0.005;
       program.uniforms.uIntensity.value = currentIntensity;
       
-      const stops = props.colorStops ?? ['#27FF64', '#7cff67', '#27FF64'];
-      program.uniforms.uColorStops.value = stops.map((hex: string) => {
-        const c = new Color(hex);
-        return [c.r, c.g, c.b];
-      });
       renderer!.render({ scene: mesh });
     }
   };
@@ -257,6 +254,10 @@ const initAurora = () => {
 const cleanup = () => {
   if (animateId) {
     cancelAnimationFrame(animateId);
+  }
+  if (resizeHandler) {
+    window.removeEventListener('resize', resizeHandler);
+    resizeHandler = null;
   }
   if (renderer) {
     const gl = renderer.gl;

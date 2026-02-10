@@ -74,6 +74,7 @@ const mousePositionRef = ref({ x: 0.5, y: 0.5 });
 const targetMouseRef = ref({ x: 0.5, y: 0.5 });
 const mouseInfluenceRef = ref(0);
 const uniformsRef = ref<typeof uniforms | null>(null);
+let animationFrameId: number | null = null;
 
 onMounted(() => {
   if (!containerRef.value) return;
@@ -203,8 +204,15 @@ void main() {
     uniforms.iResolution.value = [w, h];
   };
 
+  let lastMouseMoveTime = 0;
+  const MOUSE_THROTTLE = 32;
+  
   const handleMouseMove = (e: MouseEvent) => {
     if (!props.mouseInteraction || !containerRef.value) return;
+    const now = performance.now();
+    if (now - lastMouseMoveTime < MOUSE_THROTTLE) return;
+    lastMouseMoveTime = now;
+    
     const rect = containerRef.value.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width;
     const y = 1.0 - (e.clientY - rect.top) / rect.height;
@@ -263,12 +271,16 @@ void main() {
     uniforms.mousePosition.value = [mousePositionRef.value.x, mousePositionRef.value.y];
 
     renderer.render({ scene: mesh });
-    requestAnimationFrame(render);
+    animationFrameId = requestAnimationFrame(render);
   };
 
-  requestAnimationFrame(render);
+  animationFrameId = requestAnimationFrame(render);
 
   onUnmounted(() => {
+    if (animationFrameId) {
+      cancelAnimationFrame(animationFrameId);
+      animationFrameId = null;
+    }
     window.removeEventListener('resize', resize);
     if (props.mouseInteraction && containerRef.value) {
       containerRef.value.removeEventListener('mousemove', handleMouseMove);

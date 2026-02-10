@@ -136,7 +136,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, computed, ref, useTemplateRef, watch } from 'vue';
+import { onMounted, onUnmounted, computed, ref, useTemplateRef } from 'vue';
 
 interface ImageItem {
   src: string;
@@ -855,10 +855,5 @@ onUnmounted(() => {
   }
 
   document.body.classList.remove('overflow-hidden');
-});
-
-// Watch for rotation changes
-watch(rotation, newRotation => {
-  applyTransform(newRotation.x, newRotation.y);
 });
 </script>

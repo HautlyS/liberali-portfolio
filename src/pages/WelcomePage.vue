@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onUnmounted, onMounted } from 'vue'
+import { ref, computed, onUnmounted, onMounted, watch } from 'vue'
 import Prism from '../components/Prism.vue'
 import BlurText from '../components/BlurText.vue'
 import PortfolioContent from './PortfolioContent.vue'
@@ -20,30 +20,29 @@ let blurAnimationId: number | null = null
 
 function animateBlur() {
   const targetBlur = animationsEnabled.value ? 0 : 8
-  currentBlur.value += (targetBlur - currentBlur.value) * 0.03
+  currentBlur.value += (targetBlur - currentBlur.value) * 0.05
   
-  // Stop when close enough
   if (Math.abs(currentBlur.value - targetBlur) > 0.01) {
     blurAnimationId = requestAnimationFrame(animateBlur)
   } else {
     currentBlur.value = targetBlur
+    blurAnimationId = null
   }
 }
 
-// Watch for animation setting changes
-const checkAnimationState = () => {
-  if (blurAnimationId) cancelAnimationFrame(blurAnimationId)
-  blurAnimationId = requestAnimationFrame(animateBlur)
-  requestAnimationFrame(checkAnimationState)
-}
+// Watch for animation setting changes - triggers blur animation only when needed
+watch(animationsEnabled, () => {
+  if (blurAnimationId === null) {
+    blurAnimationId = requestAnimationFrame(animateBlur)
+  }
+})
 
 onMounted(() => {
   blurAnimationId = requestAnimationFrame(animateBlur)
-  requestAnimationFrame(checkAnimationState)
 })
 
 const prismBlurStyle = computed(() => ({
-  filter: `blur(${currentBlur.value}px)`
+  filter: currentBlur.value > 0.1 ? `blur(${currentBlur.value}px)` : 'none'
 }))
 type SectionType = 'welcome' | 'content'
 type TransitionDirection = 'forward' | 'backward'
@@ -458,7 +457,10 @@ const vortexOverlayStyle = computed(() => {
   color: var(--neon-primary);
   cursor: pointer;
   overflow: visible;
-  transition: all 0.3s ease;
+  transition: color 0.3s ease, text-shadow 0.3s ease, filter 0.3s ease;
+  will-change: transform, filter;
+  transform: translateZ(0);
+  contain: layout style;
 }
 
 /* Main border frame */
@@ -498,7 +500,7 @@ const vortexOverlayStyle = computed(() => {
     100% calc(100% - 15px), calc(100% - 15px) 100%, 
     15px 100%, 0 calc(100% - 15px)
   );
-  transition: background 0.3s ease;
+  transition: background 0.3s ease, box-shadow 0.3s ease;
 }
 
 /* Corner accents */
@@ -507,7 +509,7 @@ const vortexOverlayStyle = computed(() => {
   width: 8px;
   height: 8px;
   border: 2px solid var(--neon-primary);
-  transition: all 0.3s ease;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .cyber-btn .corner-tl { top: -4px; left: -4px; border-right: none; border-bottom: none; }

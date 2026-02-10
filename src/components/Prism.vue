@@ -397,16 +397,6 @@ const setup = () => {
   const MIN_BRIGHTNESS = 0.75;
   const MIN_INERTIA = 0.008; // Much slower response to cursor
   
-  const startRAF = () => {
-    if (raf) return;
-    raf = requestAnimationFrame(render);
-  };
-  const stopRAF = () => {
-    if (!raf) return;
-    cancelAnimationFrame(raf);
-    raf = 0;
-  };
-
   const rnd = () => Math.random();
   const wX = (0.3 + rnd() * 0.6) * RSX;
   const wY = (0.2 + rnd() * 0.7) * RSY;
@@ -423,7 +413,14 @@ const setup = () => {
   const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
   const pointer = { x: 0, y: 0, inside: true };
+  let lastMoveTime = 0;
+  const THROTTLE_MS = 16; // ~60fps max for mouse updates
+  
   const onMove = (e: PointerEvent) => {
+    const now = performance.now();
+    if (now - lastMoveTime < THROTTLE_MS) return;
+    lastMoveTime = now;
+    
     const ww = Math.max(1, window.innerWidth);
     const wh = Math.max(1, window.innerHeight);
     const cx = ww * 0.5;
@@ -443,14 +440,12 @@ const setup = () => {
 
   let onPointerMove: ((e: PointerEvent) => void) | null = null;
   if (props.animationType === 'hover') {
-    onPointerMove = (e: PointerEvent) => {
-      onMove(e);
-      startRAF();
-    };
+    onPointerMove = onMove;
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('mouseleave', onLeave);
     window.addEventListener('blur', onBlur);
     program.uniforms.uUseBaseWobble.value = 0;
+    // startRAF called after render is defined
   } else if (props.animationType === '3drotate') {
     program.uniforms.uUseBaseWobble.value = 0;
   } else {
@@ -544,6 +539,16 @@ const setup = () => {
     }
   };
 
+  const startRAF = () => {
+    if (raf) return;
+    raf = requestAnimationFrame(render);
+  };
+  const stopRAF = () => {
+    if (!raf) return;
+    cancelAnimationFrame(raf);
+    raf = 0;
+  };
+
   if (props.suspendWhenOffscreen) {
     const io = new IntersectionObserver(entries => {
       const vis = entries.some(e => e.isIntersecting);
@@ -584,13 +589,13 @@ onBeforeUnmount(() => {
   cleanup?.();
 });
 
+// Only recreate WebGL context for props that fundamentally change the shader
 watch(
-  props,
+  () => [props.animationType, props.transparent, props.cyberpunkMode],
   () => {
     cleanup?.();
     setup();
-  },
-  { deep: true }
+  }
 );
 </script>
 

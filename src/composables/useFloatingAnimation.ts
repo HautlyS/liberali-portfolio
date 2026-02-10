@@ -25,6 +25,8 @@ export function useFloatingAnimation(options: FloatingAnimationOptions | number 
   // Posição suavizada do mouse
   let smoothMouseX = 0
   let smoothMouseY = 0
+  let lastMoveTime = 0
+  const THROTTLE_MS = 32 // ~30fps for mouse updates
   
   // Frequências primas para evitar repetição de padrões
   const freqX1 = 0.0008
@@ -33,7 +35,9 @@ export function useFloatingAnimation(options: FloatingAnimationOptions | number 
   const freqY2 = 0.00035
   
   const handleMouseMove = (e: MouseEvent) => {
-    // Normaliza a posição do mouse para -1 a 1
+    const now = performance.now()
+    if (now - lastMoveTime < THROTTLE_MS) return
+    lastMoveTime = now
     mouseX = (e.clientX / window.innerWidth) * 2 - 1
     mouseY = (e.clientY / window.innerHeight) * 2 - 1
   }

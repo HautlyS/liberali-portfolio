@@ -104,7 +104,10 @@ defineProps<{
   border-radius: 12px;
   padding: 20px 24px;
   text-decoration: none;
-  transition: all 0.3s ease;
+  transition: color 0.3s ease, text-shadow 0.3s ease, filter 0.3s ease;
+  will-change: transform, filter;
+  transform: translateZ(0);
+  contain: layout style;
   flex: 1;
 }
 
@@ -157,7 +160,10 @@ defineProps<{
   color: var(--neon-primary);
   cursor: pointer;
   overflow: visible;
-  transition: all 0.3s ease;
+  transition: color 0.3s ease, text-shadow 0.3s ease, filter 0.3s ease;
+  will-change: transform, filter;
+  transform: translateZ(0);
+  contain: layout style;
   animation: neonPulse 3s ease-in-out infinite;
 }
 
@@ -185,7 +191,10 @@ defineProps<{
   transition: background 0.3s ease;
 }
 
-.cyber-btn .corner { position: absolute; width: 8px; height: 8px; border: 2px solid var(--neon-primary); transition: all 0.3s ease; }
+.cyber-btn .corner { position: absolute; width: 8px; height: 8px; border: 2px solid var(--neon-primary); transition: color 0.3s ease, text-shadow 0.3s ease, filter 0.3s ease;
+  will-change: transform, filter;
+  transform: translateZ(0);
+  contain: layout style; }
 .cyber-btn .corner-tl { top: -4px; left: -4px; border-right: none; border-bottom: none; }
 .cyber-btn .corner-tr { top: -4px; right: -4px; border-left: none; border-bottom: none; }
 .cyber-btn .corner-bl { bottom: -4px; left: -4px; border-right: none; border-top: none; }

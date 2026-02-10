@@ -40,8 +40,12 @@ const animationRef = ref<number | null>(null);
 const letters = ref<
   {
     char: string;
-    color: string;
-    targetColor: string;
+    r: number;
+    g: number;
+    b: number;
+    targetR: number;
+    targetG: number;
+    targetB: number;
     colorProgress: number;
   }[]
 >([]);
@@ -52,6 +56,12 @@ const lastGlitchTime = ref(0);
 const fontSize = 16;
 const charWidth = 10;
 const charHeight = 20;
+
+// Pre-parse colors to RGB once
+const parsedColors = props.glitchColors.map(hex => {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex.replace(/^#?([a-f\d])([a-f\d])([a-f\d])$/i, (_, r, g, b) => r + r + g + g + b + b));
+  return result ? { r: parseInt(result[1], 16), g: parseInt(result[2], 16), b: parseInt(result[3], 16) } : { r: 0, g: 0, b: 0 };
+});
 
 const lettersAndSymbols = [
   'A',
@@ -118,54 +128,22 @@ const getRandomChar = () => {
   return lettersAndSymbols[Math.floor(Math.random() * lettersAndSymbols.length)];
 };
 
-const getRandomColor = () => {
-  return props.glitchColors[Math.floor(Math.random() * props.glitchColors.length)];
-};
-
-const hexToRgb = (hex: string) => {
-  const shorthandRegex = /^#?([a-f\d])([a-f\d])([a-f\d])$/i;
-  hex = hex.replace(shorthandRegex, (_m, r, g, b) => {
-    return r + r + g + g + b + b;
-  });
-
-  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  return result
-    ? {
-        r: parseInt(result[1], 16),
-        g: parseInt(result[2], 16),
-        b: parseInt(result[3], 16)
-      }
-    : null;
-};
-
-const interpolateColor = (
-  start: { r: number; g: number; b: number },
-  end: { r: number; g: number; b: number },
-  factor: number
-) => {
-  const result = {
-    r: Math.round(start.r + (end.r - start.r) * factor),
-    g: Math.round(start.g + (end.g - start.g) * factor),
-    b: Math.round(start.b + (end.b - start.b) * factor)
-  };
-  return `rgb(${result.r}, ${result.g}, ${result.b})`;
-};
-
-const calculateGrid = (width: number, height: number) => {
-  const columns = Math.ceil(width / charWidth);
-  const rows = Math.ceil(height / charHeight);
-  return { columns, rows };
+const getRandomColorRgb = () => {
+  return parsedColors[Math.floor(Math.random() * parsedColors.length)];
 };
 
 const initializeLetters = (columns: number, rows: number) => {
   grid.value = { columns, rows };
   const totalLetters = columns * rows;
-  letters.value = Array.from({ length: totalLetters }, () => ({
-    char: getRandomChar(),
-    color: getRandomColor(),
-    targetColor: getRandomColor(),
-    colorProgress: 1
-  }));
+  letters.value = Array.from({ length: totalLetters }, () => {
+    const c = getRandomColorRgb();
+    return {
+      char: getRandomChar(),
+      r: c.r, g: c.g, b: c.b,
+      targetR: c.r, targetG: c.g, targetB: c.b,
+      colorProgress: 1
+    };
+  });
 };
 
 const resizeCanvas = () => {
@@ -174,7 +152,7 @@ const resizeCanvas = () => {
   const parent = canvas.parentElement;
   if (!parent) return;
 
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
 
   const parentWidth = parent.parentElement?.offsetWidth || parent.offsetWidth || window.innerWidth;
   const parentHeight = parent.parentElement?.offsetHeight || parent.offsetHeight || window.innerHeight;
@@ -192,7 +170,8 @@ const resizeCanvas = () => {
     context.value.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  const { columns, rows } = calculateGrid(width, height);
+  const columns = Math.ceil(width / charWidth);
+  const rows = Math.ceil(height / charHeight);
   initializeLetters(columns, rows);
   drawLetters();
 };
@@ -205,58 +184,62 @@ const drawLetters = () => {
   ctx.font = `${fontSize}px monospace`;
   ctx.textBaseline = 'top';
 
-  letters.value.forEach((letter, index) => {
-    const x = (index % grid.value.columns) * charWidth;
-    const y = Math.floor(index / grid.value.columns) * charHeight;
-    ctx.fillStyle = letter.color;
+  const cols = grid.value.columns;
+  for (let i = 0; i < letters.value.length; i++) {
+    const letter = letters.value[i];
+    const x = (i % cols) * charWidth;
+    const y = Math.floor(i / cols) * charHeight;
+    ctx.fillStyle = `rgb(${letter.r},${letter.g},${letter.b})`;
     ctx.fillText(letter.char, x, y);
-  });
+  }
 };
 
 const updateLetters = () => {
   if (!letters.value || letters.value.length === 0) return;
 
-  const updateCount = Math.max(1, Math.floor(letters.value.length * 0.05));
+  const updateCount = Math.max(1, Math.floor(letters.value.length * 0.03));
 
   for (let i = 0; i < updateCount; i++) {
     const index = Math.floor(Math.random() * letters.value.length);
-    if (!letters.value[index]) continue;
+    const letter = letters.value[index];
+    if (!letter) continue;
 
-    letters.value[index].char = getRandomChar();
-    letters.value[index].targetColor = getRandomColor();
+    letter.char = getRandomChar();
+    const newColor = getRandomColorRgb();
+    letter.targetR = newColor.r;
+    letter.targetG = newColor.g;
+    letter.targetB = newColor.b;
 
     if (!props.smooth) {
-      letters.value[index].color = letters.value[index].targetColor;
-      letters.value[index].colorProgress = 1;
+      letter.r = newColor.r;
+      letter.g = newColor.g;
+      letter.b = newColor.b;
+      letter.colorProgress = 1;
     } else {
-      letters.value[index].colorProgress = 0;
+      letter.colorProgress = 0;
     }
   }
 };
 
 const handleSmoothTransitions = () => {
   let needsRedraw = false;
-  letters.value.forEach(letter => {
+  const step = 0.08;
+  for (let i = 0; i < letters.value.length; i++) {
+    const letter = letters.value[i];
     if (letter.colorProgress < 1) {
-      letter.colorProgress += 0.05;
+      letter.colorProgress += step;
       if (letter.colorProgress > 1) letter.colorProgress = 1;
-
-      const startRgb = hexToRgb(letter.color);
-      const endRgb = hexToRgb(letter.targetColor);
-      if (startRgb && endRgb) {
-        letter.color = interpolateColor(startRgb, endRgb, letter.colorProgress);
-        needsRedraw = true;
-      }
+      const t = letter.colorProgress;
+      letter.r = Math.round(letter.r + (letter.targetR - letter.r) * t);
+      letter.g = Math.round(letter.g + (letter.targetG - letter.g) * t);
+      letter.b = Math.round(letter.b + (letter.targetB - letter.b) * t);
+      needsRedraw = true;
     }
-  });
-
-  if (needsRedraw) {
-    drawLetters();
   }
+  return needsRedraw;
 };
 
 const animate = (timestamp: number) => {
-  // Skip animation updates when animations are disabled
   if (!animationsEnabled.value) {
     animationRef.value = requestAnimationFrame(animate);
     return;
@@ -267,14 +250,20 @@ const animate = (timestamp: number) => {
   }
   
   const elapsed = timestamp - lastGlitchTime.value;
+  let needsRedraw = false;
+  
   if (elapsed >= props.glitchSpeed) {
     updateLetters();
-    drawLetters();
+    needsRedraw = true;
     lastGlitchTime.value = timestamp;
   }
 
-  if (props.smooth) {
-    handleSmoothTransitions();
+  if (props.smooth && handleSmoothTransitions()) {
+    needsRedraw = true;
+  }
+  
+  if (needsRedraw) {
+    drawLetters();
   }
 
   animationRef.value = requestAnimationFrame(animate);

@@ -52,6 +52,7 @@ let program: Program | null = null;
 let animationFrameId: number | null = null;
 let lastTime = 0;
 let elapsed = 0;
+let resizeHandler: (() => void) | null = null;
 
 const defaultColors = ['#ffffff', '#ffffff', '#ffffff'];
 
@@ -129,7 +130,14 @@ const fragment = /* glsl */ `
   }
 `;
 
+let lastMouseTime = 0;
+const MOUSE_THROTTLE = 32;
+
 const handleMouseMove = (e: MouseEvent) => {
+  const now = performance.now();
+  if (now - lastMouseTime < MOUSE_THROTTLE) return;
+  lastMouseTime = now;
+  
   const container = containerRef.value;
   if (!container) return;
 
@@ -178,6 +186,7 @@ const initParticles = () => {
     gl.canvas.style.left = '0';
   };
   window.addEventListener('resize', resize, false);
+  resizeHandler = resize;
   resize();
 
   if (props.moveParticlesOnHover) {
@@ -274,7 +283,10 @@ const initParticles = () => {
   animationFrameId = requestAnimationFrame(update);
 
   return () => {
-    window.removeEventListener('resize', resize);
+    if (resizeHandler) {
+      window.removeEventListener('resize', resizeHandler);
+      resizeHandler = null;
+    }
     if (props.moveParticlesOnHover) {
       container.removeEventListener('mousemove', handleMouseMove);
     }
@@ -292,6 +304,10 @@ const cleanup = () => {
   if (animationFrameId) {
     cancelAnimationFrame(animationFrameId);
     animationFrameId = null;
+  }
+  if (resizeHandler) {
+    window.removeEventListener('resize', resizeHandler);
+    resizeHandler = null;
   }
   if (renderer) {
     const container = containerRef.value;
@@ -322,20 +338,6 @@ watch(
     initParticles();
   },
   { deep: true }
-);
-
-watch(
-  () => [
-    props.particleSpread,
-    props.speed,
-    props.particleBaseSize,
-    props.sizeRandomness,
-    props.alphaParticles,
-    props.moveParticlesOnHover,
-    props.particleHoverFactor,
-    props.disableRotation
-  ],
-  () => {}
 );
 </script>
 
